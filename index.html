@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Potenciarte (Maqueta)</title>
+  
+  <!-- Carga de Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Carga de React y ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <!-- Carga de Babel para transpilar JSX en el navegador -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    /* Fuente Inter (similar a la que usa Tailwind por defecto) */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- El contenedor raíz donde se montará la aplicación React -->
+  <div id="root"></div>
+
+  <!-- Script de la aplicación React (JSX) -->
+  <script type="text/babel">
+    // --- PEGAR AQUÍ TODO EL CÓDIGO DE potenciarte_admin.jsx ---
+    
+    // Importaciones (React ya está en el scope global)
+    const { useState, useEffect, useMemo } = React;
+
+    // --- DATOS DE MAQUETA (MOCK DATA) ---
+    // Estado inicial para simular la base de datos
+
+    const mockAttendeesData = {
+      'evt1': [
+        { id: 'a1', name: 'Ana Garrido', email: 'ana@mail.com', rut: '11.111.111-1', qrSent: true, checkedIn: true },
+        { id: 'a2', name: 'Bruno Cárdenas', email: 'bruno@mail.com', rut: '22.222.222-2', qrSent: true, checkedIn: false },
+        { id: 'a3', name: 'Carla Silva', email: 'carla@mail.com', rut: '33.333.333-3', qrSent: false, checkedIn: false }
+      ]
+    };
+
+    const mockEventsData = [
+      { 
+        id: 'evt1', 
+        eventName: 'Evento INAD', 
+        // Usamos objeto Date de JS, no Timestamp de Firebase
+        eventDate: new Date('2025-11-20T09:00:00'), 
+        attendeeCount: 3, 
+        checkInCount: 1, // 1 de 3 ha hecho check-in
+        createdAt: new Date('2025-10-01T10:00:00')
+      }
+    ];
+    // --- FIN DE DATOS DE MAQUETA ---
+
+
+    // --- Componente Principal: App ---
+    function App() {
+      const [isLoggedIn, setIsLoggedIn] = useState(false); // Estado de login
+      const [page, setPage] = useState('dashboard'); // 'dashboard', 'newEvent', 'eventDetail'
+      const [selectedEventId, setSelectedEventId] = useState(null);
+      
+      // Estado local que simula nuestra base de datos
+      const [events, setEvents] = useState(mockEventsData);
+      const [allAttendees, setAllAttendees] = useState(mockAttendeesData);
+
+      // --- HOOK PARA FAVICON ---
+      useEffect(() => {
+        let link = document.querySelector("link[rel~='icon']");
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'icon';
+          // Asegurarse de que el head existe
+          if (document.getElementsByTagName('head')[0]) {
+             document.getElementsByTagName('head')[0].appendChild(link);
+          }
+        }
+        link.href = 'img/favicon.png';
+      }, []);
+      // --- FIN HOOK ---
+
+      // Simulación de Auth
+      const handleLogin = () => setIsLoggedIn(true);
+      const handleLogout = () => setIsLoggedIn(false);
+
+      // --- Funciones de "Base de Datos" Simuladas ---
+
+      // Función para agregar un nuevo evento
+      const handleAddEvent = (newEvent) => {
+        const eventWithId = {
+          ...newEvent,
+          id: `evt${Date.now()}`, // ID simple
+          attendeeCount: 0,
+          checkInCount: 0,
+          createdAt: new Date()
+        };
+        // Añadir al inicio de la lista
+        setEvents(prevEvents => [eventWithId, ...prevEvents]);
+        // Inicializar su lista de asistentes
+        setAllAttendees(prev => ({ ...prev, [eventWithId.id]: [] }));
+      };
+      
+      // Función única para actualizar asistentes de un evento
+      // Esta función también recalcula los contadores del evento
+      const handleAttendeesUpdate = (eventId, newAttendeesList) => {
+        // 1. Actualizar la lista de asistentes
+        setAllAttendees(prev => ({
+          ...prev,
+          [eventId]: newAttendeesList
+        }));
+        
+        // 2. Recalcular contadores y actualizar el evento en la lista principal
+        const checkedInCount = newAttendeesList.filter(a => a.checkedIn).length;
+        
+        setEvents(prevEvents => prevEvents.map(evt => 
+          evt.id === eventId ? { 
+            ...evt, 
+            attendeeCount: newAttendeesList.length, 
+            checkInCount: checkedInCount 
+          } : evt
+        ));
+      };
+      
+      // --- Vistas (Routing) ---
+      const renderPage = () => {
+        if (page === 'newEvent') {
+          return <NewEventForm setPage={setPage} onAddEvent={handleAddEvent} />;
+        }
+        
+        if (page === 'eventDetail' && selectedEventId) {
+          const selectedEvent = events.find(e => e.id === selectedEventId);
+          const selectedAttendees = allAttendees[selectedEventId] || [];
+          
+          return (
+            <EventDetail
+              event={selectedEvent}
+              attendees={selectedAttendees}
+              setPage={setPage}
+              onAttendeesUpdate={handleAttendeesUpdate}
+            />
+          );
+        }
+        
+        // Default: 'dashboard'
+        return (
+          <EventList
+            events={events}
+            setPage={setPage}
+            setSelectedEventId={setSelectedEventId}
+          />
+        );
+      };
+
+      if (!isLoggedIn) {
+        return <LoginScreen onLogin={handleLogin} />;
+      }
+
+      return (
+        <div className="min-h-screen bg-gray-100 font-sans text-gray-800">
+          <Header onLogout={handleLogout} />
+          <main className="p-4 md:p-8 max-w-7xl mx-auto">
+            {renderPage()}
+          </main>
+        </div>
+      );
+    }
+
+    // --- Componente: Pantalla de Carga (Sigue igual) ---
+    function LoadingScreen() {
+      return (
+        <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
+          <svg className="animate-spin h-8 w-8 text-orange-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <span className="ml-3 text-lg">Cargando...</span>
+        </div>
+      );
+    }
+
+    // --- Componente: Pantalla de Login (Modificado) ---
+    function LoginScreen({ onLogin }) {
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [error, setError] = useState(null);
+      const [isLoading, setIsLoading] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        setIsLoading(true);
+        setError(null);
+        
+        // Simular llamada de red
+        setTimeout(() => {
+          // Credenciales de maqueta
+          if (email === 'admin@potenciarte.cl' && password === 'admin') {
+            onLogin();
+          } else {
+            setError('Credenciales incorrectas. (Prueba con admin@potenciarte.cl y admin)');
+          }
+          setIsLoading(false);
+        }, 1000);
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-900 p-4">
+          <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-xl border-t-4 border-orange-500">
+            {/* Espacio para el Logo */}
+            <img 
+              src="img/logo.png" 
+              alt="Logo Potenciarte" 
+              className="w-40 mx-auto mb-6"
+              // Fallback por si la imagen no carga en la demo
+              onError={(e) => { 
+                const fallback = e.target.nextSibling;
+                if (fallback) {
+                  e.target.style.display = 'none';
+                  fallback.style.display = 'flex';
+                }
+              }}
+            />
+            <div 
+              className="w-40 h-16 bg-gray-200 rounded mx-auto mb-6 items-center justify-center text-gray-500" 
+              style={{display: 'none'}}
+            >
+              Logo Potenciarte
+            </div>
+
+            <h2 className="text-2xl font-bold text-center text-gray-800 mb-6">
+              Panel de Administrador
+            </h2>
+
+            <form onSubmit={handleSubmit}>
+              {error && (
+                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                  {error}
+                </div>
+              )}
+              <div className="mb-4">
+                <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="email">
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  placeholder="admin@potenciarte.cl"
+                />
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="password">
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  placeholder="••••••••"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 disabled:opacity-50"
+              >
+                {isLoading ? 'Ingresando...' : 'Ingresar'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // --- Componente: Cabecera (Sigue igual) ---
+    function Header({ onLogout }) {
+      return (
+        <header className="bg-gray-900 text-white shadow-md">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between items-center h-16">
+              <div className="flex items-center">
+                {/* Logo */}
+                <div className="flex-shrink-0 flex items-center">
+                  <img 
+                    className="h-8 w-auto" 
+                    src="img/logo.png" 
+                    alt="Logo Potenciarte"
+                    // Fallback por si la imagen no carga
+                    onError={(e) => { 
+                      const fallback = e.target.nextSibling;
+                      if (fallback) {
+                        e.target.style.display = 'none';
+                        fallback.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div 
+                    className="flex-shrink-0 flex items-center" 
+                    style={{display: 'none'}}
+                  >
+                    <span className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center font-bold text-gray-900">P</span>
+                    <span className="font-bold text-xl ml-2">Potenciarte</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={onLogout}
+                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2 px-4 rounded-md text-sm transition duration-300"
+              >
+                Cerrar Sesión
+              </button>
+            </div>
+          </div>
+        </header>
+      );
+    }
+
+    // --- Componente: Lista de Eventos (Modificado) ---
+    function EventList({ events, setPage, setSelectedEventId }) {
+      
+      // No hay carga de datos, los recibe por props
+      const isLoading = false; 
+
+      const formatDate = (dateObject) => {
+        if (!dateObject) return 'Fecha no definida';
+        // Se quita .toDate() porque ya es un objeto Date
+        return dateObject.toLocaleDateString('es-CL');
+      };
+
+      return (
+        <div>
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold text-gray-900">Mis Eventos</h1>
+            <button
+              onClick={() => setPage('newEvent')}
+              className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 flex items-center"
+            >
+              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+              Crear Evento
+            </button>
+          </div>
+
+          {isLoading && <p>Cargando eventos...</p>}
+          
+          {!isLoading && events.length === 0 && (
+            <p className="text-gray-600">No tienes eventos creados. ¡Crea uno para comenzar!</p>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {events.map(event => (
+              <div
+                key={event.id}
+                className="bg-white p-6 rounded-lg shadow-lg hover:shadow-xl transition-shadow duration-300 cursor-pointer border-l-4 border-orange-500"
+                onClick={() => {
+                  setSelectedEventId(event.id);
+                  setPage('eventDetail');
+                }}
+              >
+                <h3 className="text-xl font-bold text-gray-800 mb-2">{event.eventName}</h3>
+                <p className="text-gray-600 mb-4">Fecha: {formatDate(event.eventDate)}</p>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Asistentes:</span>
+                  <span className="font-semibold">{event.attendeeCount || 0}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Check-Ins:</span>
+                  <span className="font-semibold">{event.checkInCount || 0}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // --- Componente: Formulario de Nuevo Evento (Modificado) ---
+    function NewEventForm({ setPage, onAddEvent }) {
+      const [eventName, setEventName] = useState('');
+      const [eventDate, setEventDate] = useState('');
+      const [isLoading, setIsLoading] = useState(false);
+      const [error, setError] = useState(null);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!eventName || !eventDate) {
+          setError('Por favor, completa todos los campos.');
+          return;
+        }
+        setIsLoading(true);
+        setError(null);
+
+        // Simular llamada de red
+        setTimeout(() => {
+          try {
+            onAddEvent({
+              eventName,
+              eventDate: new Date(eventDate), // Guardar como objeto Date de JS
+            });
+            setIsLoading(false);
+            setPage('dashboard'); // Volver al dashboard
+          } catch (err) {
+            console.error(err);
+            setError('No se pudo crear el evento.');
+            setIsLoading(false);
+          }
+        }, 1000);
+      };
+
+      return (
+        <div className="max-w-2xl mx-auto bg-white p-8 rounded-lg shadow-lg">
+          <button
+            onClick={() => setPage('dashboard')}
+            className="text-orange-500 hover:text-orange-700 text-sm mb-4"
+          >
+            &larr; Volver a Eventos
+          </button>
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">Crear Nuevo Evento</h2>
+          
+          <form onSubmit={handleSubmit}>
+            {error && (
+                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                  {error}
+                </div>
+              )}
+            <div className="mb-4">
+              <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="eventName">
+                Nombre del Evento
+              </label>
+              <input
+                id="eventName"
+                type="text"
+                value={eventName}
+                onChange={(e) => setEventName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="Ej: Conferencia Anual 2025"
+              />
+            </div>
+            <div className="mb-6">
+              <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="eventDate">
+                Fecha del Evento
+              </label>
+              <input
+                id="eventDate"
+                type="date"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 disabled:opacity-50"
+            >
+              {isLoading ? 'Creando...' : 'Crear Evento'}
+            </button>
+          </form>
+        </div>
+      );
+    }
+
+    // --- Componente: Detalle del Evento (Modificado) ---
+    function EventDetail({ event, attendees, setPage, onAttendeesUpdate }) {
+      const [file, setFile] = useState(null);
+      const [isUploading, setIsUploading] = useState(false);
+      const [isSending, setIsSending] = useState(false);
+      const [uploadError, setUploadError] = useState(null);
+      const [sendError, setSendError] = useState(null);
+
+      // No hay useEffect de carga, los datos llegan por props
+      const isLoading = false;
+
+      // --- Estadísticas Calculadas (Sigue igual) ---
+      const stats = useMemo(() => {
+        const total = attendees.length;
+        // Asumimos que "recepción" es que se envió (qrSent = true)
+        const sent = attendees.filter(a => a.qrSent).length;
+        const checkedIn = attendees.filter(a => a.checkedIn).length;
+        
+        return {
+          total,
+          sent,
+          checkedIn,
+          receptionPercent: total > 0 ? (sent / total) * 100 : 0,
+          checkInPercent: total > 0 ? (checkedIn / total) * 100 : 0,
+        };
+      }, [attendees]);
+
+      // --- Manejo de Archivo CSV (Modificado) ---
+      const handleFileChange = (e) => {
+        setFile(e.target.files[0]);
+        setUploadError(null);
+      };
+
+      const handleCsvUpload = async () => {
+        if (!file) {
+          setUploadError("Por favor, selecciona un archivo CSV.");
+          return;
+        }
+        setIsUploading(true);
+        setUploadError(null);
+
+        // Simular carga y parseo
+        setTimeout(() => {
+          const reader = new FileReader();
+          reader.onload = async (e) => {
+            const text = e.target.result;
+            // Parser básico de CSV: Asume cabeceras nombre,rut,referencia,email
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            if (lines.length <= 1) {
+              setUploadError("El archivo CSV está vacío o no tiene datos.");
+              setIsUploading(false);
+              return;
+            }
+            
+            const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+            const requiredHeaders = ['nombre', 'rut', 'referencia', 'email'];
+            if (!requiredHeaders.every(h => headers.includes(h))) {
+               setUploadError(`El CSV debe tener las columnas: ${requiredHeaders.join(', ')}`);
+               setIsUploading(false);
+               return;
+            }
+
+            // Mapeo de índices
+            const idx = {
+                nombre: headers.indexOf('nombre'),
+                rut: headers.indexOf('rut'),
+                referencia: headers.indexOf('referencia'),
+                email: headers.indexOf('email'),
+            };
+
+            try {
+              let newAttendeesArray = [];
+              
+              for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',').map(v => v.trim());
+                if (values.length < requiredHeaders.length) continue;
+                
+                newAttendeesArray.push({
+                  id: `att${Date.now() + i}`, // ID simple
+                  name: values[idx.nombre],
+                  rut: values[idx.rut],
+                  reference: values[idx.referencia],
+                  email: values[idx.email],
+                  qrSent: false,
+                  checkedIn: false,
+                  createdAt: new Date(),
+                });
+              }
+              
+              // Llamar a la función del padre para actualizar el estado
+              onAttendeesUpdate(event.id, newAttendeesArray);
+              
+              setFile(null); // Limpiar input
+            } catch (err) {
+              console.error(err);
+              setUploadError("Error al procesar los asistentes. " + err.message);
+            }
+            setIsUploading(false);
+          };
+          // Simular lectura de archivo
+          // En una prueba real, esto sería instantáneo, pero lo ponemos aquí
+          // para que se ejecute después del timeout.
+          reader.readAsText(file);
+        }, 1500); // Simular 1.5 seg de subida
+      };
+
+      
+      // --- Manejo de Envío Masivo (Modificado) ---
+      const handleSendMassQR = async () => {
+        setIsSending(true);
+        setSendError(null);
+        
+        // 1. Filtrar asistentes que no han recibido el QR
+        const attendeesToSend = attendees.filter(a => !a.qrSent);
+        
+        if (attendeesToSend.length === 0) {
+          setSendError("Todos los asistentes ya tienen su QR enviado.");
+          setIsSending(false);
+          return;
+        }
+
+        // 2. Simular el envío con un timeout
+        console.log(`SIMULACIÓN: Enviando ${attendeesToSend.length} QRs...`);
+        
+        setTimeout(() => {
+          // 3. Crear la nueva lista de asistentes actualizada
+          const updatedAttendeesList = attendees.map(attendee => {
+            // Si ya estaba enviado, o si no estaba en la lista de envío, déjalo igual
+            if (attendee.qrSent || !attendeesToSend.find(a => a.id === attendee.id)) {
+              return attendee;
+            }
+            // Si estaba en la lista de envío, márcalo como enviado
+            return { ...attendee, qrSent: true };
+          });
+
+          // 4. Llamar a la función del padre para actualizar el estado global
+          onAttendeesUpdate(event.id, updatedAttendeesList);
+          
+          console.log("SIMULACIÓN: Envío completado.");
+          setIsSending(false);
+
+        }, 2500); // Simular 2.5 segundos de envío masivo
+      };
+
+      // --- Renderizado del componente ---
+      if (isLoading || !event) {
+        return <LoadingScreen />;
+      }
+      
+      return (
+        <div>
+          <button
+            onClick={() => setPage('dashboard')}
+            className="text-orange-500 hover:text-orange-700 text-sm mb-4"
+          >
+            &larr; Volver a Eventos
+          </button>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">{event.eventName}</h1>
+          <p className="text-gray-600 text-lg mb-6">
+            {/* Quitar .toDate() */}
+            Fecha: {new Date(event.eventDate).toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          </p>
+
+          {/* --- Dashboard de Estadísticas --- */}
+          <h2 className="text-2xl font-semibold text-gray-800 mb-4">Estadísticas en Tiempo Real</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <StatCard title="Total Asistentes" value={stats.total} />
+            <StatCard 
+              title="Recepción QR" 
+              value={`${stats.sent} / ${stats.total}`} 
+              percent={stats.receptionPercent} 
+              subtitle="(Correos enviados)"
+            />
+            <StatCard 
+              title="Check-In" 
+              value={`${stats.checkedIn} / ${stats.total}`} 
+              percent={stats.checkInPercent}
+              subtitle="(Asistencia real)"
+            />
+          </div>
+
+          {/* --- Sección de Acciones --- */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            {/* Columna 1: Cargar CSV */}
+            <div className="bg-white p-6 rounded-lg shadow-lg">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">1. Cargar Asistentes (CSV)</h3>
+              <p className="text-gray-600 text-sm mb-4">Sube el archivo CSV con las columnas: `nombre`, `rut`, `referencia`, `email`.</p>
+              {uploadError && (
+                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm">
+                  {uploadError}
+                </div>
+              )}
+              <div className="flex items-center space-x-2">
+                <input 
+                  type="file" 
+                  accept=".csv"
+                  onChange={handleFileChange}
+                  className="block w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-md file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-orange-50 file:text-orange-600
+                    hover:file:bg-orange-100"
+                />
+                <button
+                  onClick={handleCsvUpload}
+                  disabled={isUploading || !file}
+                  className="bg-gray-800 hover:bg-gray-900 text-white font-bold py-2 px-4 rounded-md transition duration-300 disabled:opacity-50 flex-shrink-0"
+                >
+                  {isUploading ? 'Cargando...' : 'Cargar'}
+                </button>
+              </div>
+            </div>
+
+            {/* Columna 2: Enviar QR Masivo */}
+            <div className="bg-white p-6 rounded-lg shadow-lg">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">2. Enviar QR Masivo (Simulado)</h3>
+              <p className="text-gray-600 text-sm mb-4">
+                Esto simulará el envío de QRs a los asistentes que aún no lo han recibido.
+              </p>
+              {sendError && (
+                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm">
+                  {sendError}
+                </div>
+              )}
+              <button
+                onClick={handleSendMassQR}
+                disabled={isSending || stats.total === 0 || stats.sent === stats.total}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-md transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSending ? `Enviando... (${stats.sent}/${stats.total})` : `Enviar ${stats.total - stats.sent} QRs restantes`}
+              </button>
+              {stats.total > 0 && stats.sent === stats.total && (
+                 <p className="text-green-600 text-sm mt-2 text-center font-semibold">¡Todos los QRs han sido enviados!</p>
+              )}
+            </div>
+          </div>
+          
+          {/* --- Lista de Asistentes --- */}
+          <h2 className="text-2xl font-semibold text-gray-800 mb-4">Lista de Asistentes</h2>
+          <AttendeeList attendees={attendees} />
+        </div>
+      );
+    }
+
+    // --- Componente: Tarjeta de Estadística (Sigue igual) ---
+    function StatCard({ title, value, subtitle, percent }) {
+      return (
+        <div className="bg-white p-6 rounded-lg shadow-lg">
+          <h4 className="text-sm font-semibold text-gray-500 uppercase mb-1">{title}</h4>
+          <p className="text-3xl font-bold text-gray-900">{value}</p>
+          {subtitle && <p className="text-gray-500 text-sm">{subtitle}</p>}
+          {percent !== undefined && (
+            <div className="w-full bg-gray-200 rounded-full h-2.5 mt-3">
+              <div 
+                className="bg-orange-500 h-2.5 rounded-full transition-all duration-500" 
+                style={{ width: `${percent}%` }}
+              ></div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // --- Componente: Lista de Asistentes (Tabla) (Sigue igual) ---
+    function AttendeeList({ attendees }) {
+      if (attendees.length === 0) {
+        return <p className="text-gray-600">Aún no hay asistentes cargados para este evento.</p>;
+      }
+
+      // Ordenar para mostrar pendientes primero (opcional, pero útil)
+      const sortedAttendees = [...attendees].sort((a, b) => {
+        if (a.checkedIn !== b.checkedIn) return a.checkedIn ? 1 : -1;
+        if (a.qrSent !== b.qrSent) return a.qrSent ? 1 : -1;
+        return a.name.localeCompare(b.name);
+      });
+
+
+      return (
+        <div className="bg-white shadow-lg rounded-lg overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">RUT</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Enviado</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Check-In</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {sortedAttendees.map(attendee => (
+                <tr key={attendee.id}>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{attendee.name}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{attendee.email}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{attendee.rut}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    {attendee.qrSent ? (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Enviado</span>
+                    ) : (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pendiente</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    {attendee.checkedIn ? (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Presente</span>
+                    ) : (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">Ausente</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    
+    // --- Montar la aplicación React en el DOM ---
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+
+  </script>
+
+</body>
+</html>
